@@ -75,6 +75,12 @@ jobs:
       - name: Validate commands across all tool directories
         run: node scripts/validate-commands.js
 
+      - name: Render the Antigravity command skills
+        run: node scripts/install-agy-commands.js --check
+
+      - name: Test the Antigravity command installer
+        run: node --test scripts/install-agy-commands-test.js
+
       - name: Parse TOML command files
         shell: python3 {0}
         run: |
