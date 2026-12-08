@@ -6,7 +6,7 @@ The `agent-skills` package can be installed as a native plugin in the Antigravit
 
 ### Option 1: Native Plugin Installation (Recommended)
 
-Antigravity CLI has a first-class [plugin system](https://www.agy.dev/docs/plugins/) that registers skills and agents. The repository also carries legacy command TOMLs, but affected `agy` releases do not expose their converted wrappers; `scripts/install-agy-commands.js` installs them as global skills instead. See [Lifecycle Workflows and Command Compatibility](#lifecycle-workflows-and-command-compatibility).
+Antigravity CLI has a first-class [plugin system](https://www.agy.dev/docs/plugins/) that registers both workflow skills and user-invoked slash-command skills directly from `skills/`, plus specialist personas from `agents/`. No post-install script is needed.
 
 **Install from the remote repository:**
 
@@ -43,40 +43,24 @@ agy plugin list
 
 ---
 
-## Lifecycle Workflows and Command Compatibility
+## Lifecycle Slash Commands
 
-Antigravity's [migration tooling](https://www.agy.dev/docs/cli/gcli-migration/) reports the 10 legacy definitions in `commands/*.toml` as "converted to skills." In affected `agy` 1.1.x releases, validation succeeds but the converted wrappers do not appear in the slash-command or skill catalog. A successful `agy plugin validate` therefore confirms the files are well formed, not that `/build` and the other short wrappers are available. This is tracked in [agent-skills #445](https://github.com/addyosmani/agent-skills/issues/445) and upstream in [antigravity-cli #788](https://github.com/google-antigravity/antigravity-cli/issues/788).
+All 10 lifecycle commands ship directly inside `skills/` as user-invoked skills (`disable-model-invocation: true`), so `agy plugin install` registers them natively alongside the workflow skills — no separate installer script and no TOML conversion issues:
 
-### Install the commands as global skills
+| Command skill | Antigravity invocation | Purpose |
+|---|---|---|
+| `spec` | `/agent-skills:spec` | Write a structured `SPEC.md` (or delta spec) before coding |
+| `planer` | `/agent-skills:planer` | Break a spec into `tasks/plan.md` and `tasks/todo.md` (named `planer` to avoid agy's built-in `/plan` and `/planning` collision) |
+| `build` | `/agent-skills:build` | Implement tasks incrementally (add `auto` to run the whole plan in one approved pass) |
+| `test` | `/agent-skills:test` | Run the TDD red-green-refactor or Prove-It workflow |
+| `review` | `/agent-skills:review` | Conduct a five-axis code review |
+| `code-simplify` | `/agent-skills:code-simplify` | Simplify code without changing behavior |
+| `ship-check` | `/agent-skills:ship-check` | Parallel fan-out to `code-reviewer`, `security-auditor`, and `test-engineer` + anti-slop PR body |
+| `constraints` | `/agent-skills:constraints` | Define and enforce `CONSTRAINTS.md` (`check`, `guard`, `ratchet`) |
+| `a11y` | `/agent-skills:a11y` | Accessibility audit via `accessibility-auditor` |
+| `webperf` | `/agent-skills:webperf` | Web performance audit via `web-performance-auditor` |
 
-agy loads global skills from `~/.gemini/config/skills/<name>/SKILL.md` as slash commands, and its own migration guide moves the deprecated `.agents/workflows/` there. `scripts/install-agy-commands.js` renders each command in `.claude/commands/` as one of those skills, so the wrappers work with their full text, including `/build auto` and the `/ship-check` persona fan-out:
-
-```bash
-node ~/.gemini/config/plugins/agent-skills/scripts/install-agy-commands.js
-```
-
-This installs `/spec`, `/plan-tasks`, `/build`, `/test`, `/review`, `/code-simplify`, `/ship-check`, `/constraints`, `/a11y` and `/webperf`. `/plan` installs as `/plan-tasks` because agy's built-in `/plan` and `/planning` shadow a skill of either name. The skills are user-invoked only (`disable-model-invocation: true`), so intent routing still goes to the plugin's skills.
-
-Rerun the script after updating the plugin; it replaces only the folders it installed (each carries a `.agent-skills-command` marker) and skips any skill of the same name that you wrote. `--remove` deletes them, `--dir <path>` installs elsewhere, and `--check` renders every command without writing anything (CI runs it).
-
-### Or invoke the plugin skills directly
-
-Without the script, use the native plugin skills directly while that importer limitation applies:
-
-| Intended wrapper | Direct Antigravity invocation | Notes |
-|------------------|-------------------------------|-------|
-| `/spec` | `/agent-skills:spec-driven-development` | Writes a structured spec before code |
-| `/constraints` | `/agent-skills:constraint-driven-development` | Defines and enforces the project's quality bar |
-| `/planning` | `/agent-skills:planning-and-task-breakdown` | Antigravity's built-in `/planning` command is a separate plan-mode control |
-| `/build` | `/agent-skills:incremental-implementation` | Also invoke `/agent-skills:test-driven-development`; wrapper-only `/build auto` orchestration is unavailable |
-| `/test` | `/agent-skills:test-driven-development` | Runs the red-green-refactor workflow |
-| `/review` | `/agent-skills:code-review-and-quality` | Runs the five-axis review workflow |
-| `/code-simplify` | `/agent-skills:code-simplification` | Simplifies without changing behavior |
-| `/ship-check` | `/agent-skills:shipping-and-launch` | The wrapper's automatic persona fan-out is unavailable; invoke specialist agents separately |
-| `/webperf` | Select `web-performance-auditor` from `/agents` | This workflow is a persona, not a skill |
-| `/a11y` | `/agent-skills:accessibility-engineering` | Audits an interface for WCAG 2.2 AA and remediates violations (or select `accessibility-auditor` from `/agents` for a standalone audit) |
-
-Do not add YAML frontmatter to the TOML files as a workaround. Gemini CLI reads the parallel TOML command format with a strict parser, and `---` frontmatter makes those files invalid TOML without changing Antigravity's conversion behavior.
+Because each command skill sets `disable-model-invocation: true`, only you can invoke it explicitly; automatic intent routing continues to target the 28 workflow skills underneath.
 
 ---
 
@@ -95,7 +79,7 @@ To validate that your local plugin is correctly structured and contains all skil
 agy plugin validate /path/to/agent-skills
 ```
 
-Then start a fresh session and type `/agent-skills:` to inspect the namespaced skill catalog. If the validator reports that commands were converted but `/build` returns `No matches`, install the commands with `scripts/install-agy-commands.js` or use the direct invocations above; reinstalling or adding a TOML `name` field does not resolve the known importer limitation.
+Then start a fresh session and type `/agent-skills:` (or `/build`, `/ship-check`, `/planer`) to inspect and invoke the plugin's skills and command skills directly.
 
 ---
 

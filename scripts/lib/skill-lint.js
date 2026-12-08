@@ -49,6 +49,10 @@ const SPEC_FRONTMATTER_KEYS = new Set([
   'compatibility',
   'metadata',
   'allowed-tools',
+  // User-invoked command skills (supported by both Claude Code and Antigravity CLI).
+  // When set to `true`, the skill is invoked explicitly via `/<name>` and is not
+  // auto-routed by the model.
+  'disable-model-invocation',
 ]);
 
 // A skill directory name must be lowercase-hyphen-separated
@@ -79,6 +83,23 @@ const REQUIRED_SECTIONS = [
   ['## Red Flags'],
   ['## Verification'],
 ];
+
+// User-invoked command skills that intentionally set `disable-model-invocation: true`.
+// Kept validator-owned (like SECTION_EXEMPT_SKILLS) so a new workflow skill cannot
+// silently bypass `Use when`, required sections, and Tier 2 evals by editing its
+// own frontmatter without updating the validator.
+const USER_INVOKED_COMMAND_SKILLS = new Set([
+  'a11y',
+  'build',
+  'code-simplify',
+  'constraints',
+  'planer',
+  'review',
+  'ship-check',
+  'spec',
+  'test',
+  'webperf',
+]);
 
 // Skills that are intentionally exempt from section checks.
 // Exemptions live HERE, not in skill frontmatter, so contributors
@@ -470,6 +491,25 @@ function lintSkillContent(dirName, content, knownSkills) {
     errors.push(`Directory name '${dirName}' is not lowercase-hyphen-separated (skill-anatomy.md: Naming Conventions)`);
   }
 
+  const rawDisableLine = content
+    .match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n/)?.[1]
+    .split(/\r?\n/)
+    .find(line => /^disable-model-invocation\s*:/.test(line));
+  const rawDisableValue = rawDisableLine ? rawDisableLine.slice(rawDisableLine.indexOf(':') + 1).trim() : null;
+  if (rawDisableValue !== null && rawDisableValue !== 'true' && rawDisableValue !== 'false') {
+    errors.push(
+      `Frontmatter field 'disable-model-invocation' must be an unquoted YAML boolean (true or false; got ${rawDisableValue})`
+    );
+  }
+  const userInvokedOnly = rawDisableValue === 'true';
+  if (userInvokedOnly && !USER_INVOKED_COMMAND_SKILLS.has(dirName)) {
+    errors.push(
+      `Frontmatter declares 'disable-model-invocation: true' but '${dirName}' is not in ` +
+      `the validator's USER_INVOKED_COMMAND_SKILLS allowlist. ` +
+      `Add an entry to scripts/lib/skill-lint.js if this is an intentional user-invoked command skill.`
+    );
+  }
+
   if (!fm.description) {
     errors.push("Frontmatter missing required field: 'description'");
   } else {
@@ -479,14 +519,19 @@ function lintSkillContent(dirName, content, knownSkills) {
         ` (agents inject this into the system prompt)`
       );
     }
-    const hasTrigger       = DESCRIPTION_TRIGGER.test(fm.description);
-    const onlyNegated      = hasTrigger && DESCRIPTION_TRIGGER_NEGATE.test(fm.description)
-      && !fm.description.replace(DESCRIPTION_TRIGGER_NEGATE_ALL, '').match(DESCRIPTION_TRIGGER);
-    if (!hasTrigger || onlyNegated) {
-      errors.push(
-        `Description has no 'when to use' trigger — add a "Use when …" clause ` +
-        `(skill-anatomy.md: Required — the description must say both what the skill does and when to use it)`
-      );
+    // User-invoked command skills (`disable-model-invocation: true`) are invoked
+    // explicitly via `/<name>`, never auto-routed by the model, so they do not
+    // require a model-routing "Use when …" trigger clause.
+    if (!userInvokedOnly) {
+      const hasTrigger       = DESCRIPTION_TRIGGER.test(fm.description);
+      const onlyNegated      = hasTrigger && DESCRIPTION_TRIGGER_NEGATE.test(fm.description)
+        && !fm.description.replace(DESCRIPTION_TRIGGER_NEGATE_ALL, '').match(DESCRIPTION_TRIGGER);
+      if (!hasTrigger || onlyNegated) {
+        errors.push(
+          `Description has no 'when to use' trigger — add a "Use when …" clause ` +
+          `(skill-anatomy.md: Required — the description must say both what the skill does and when to use it)`
+        );
+      }
     }
   }
 
@@ -509,7 +554,7 @@ function lintSkillContent(dirName, content, knownSkills) {
   // directory named `constructor` — which passes the kebab-case check — would
   // otherwise resolve to Object.prototype.constructor and be silently exempt
   // from every required-section check.
-  exempt = Object.hasOwn(SECTION_EXEMPT_SKILLS, dirName);
+  exempt = Object.hasOwn(SECTION_EXEMPT_SKILLS, dirName) || (userInvokedOnly && USER_INVOKED_COMMAND_SKILLS.has(dirName));
 
   if (!exempt) {
     // Strip fenced code blocks so headings inside examples/templates don't

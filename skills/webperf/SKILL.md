@@ -1,4 +1,5 @@
 ---
+name: webperf
 description: Run a web performance audit via the web-performance-auditor persona
 disable-model-invocation: true
 ---

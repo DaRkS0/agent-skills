@@ -890,3 +890,85 @@ test('a backtick info string still disqualifies an opener inside a list', () => 
   const doc = '- Item:\n\n    ```js``` inline\n    KEPT';
   assert.equal(survivingProse(doc).some(line => line.includes('KEPT')), true);
 });
+
+// ─── User-invoked command skills (`disable-model-invocation: true`) ──────────
+
+test('a user-invoked command skill passes without Use-when trigger or workflow sections', () => {
+  const content = [
+    '---',
+    'name: build',
+    'description: Implement tasks incrementally — build, test, verify, commit.',
+    'disable-model-invocation: true',
+    '---',
+    '',
+    'Invoke the agent-skills:incremental-implementation skill.',
+    '',
+  ].join('\n');
+
+  const { errors, exempt } = lintSkillContent('build', content, KNOWN);
+
+  assert.equal(exempt, true);
+  assert.deepEqual(errors, []);
+});
+
+test('a user-invoked command skill still enforces name match and description length', () => {
+  const content = [
+    '---',
+    'name: wrong-name',
+    'description: Short command.',
+    'disable-model-invocation: true',
+    '---',
+    '',
+    'Body.',
+    '',
+  ].join('\n');
+
+  const { errors } = lintSkillContent('build', content, KNOWN);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /does not match directory name/);
+});
+
+test('disable-model-invocation rejects non-boolean and quoted values', () => {
+  for (const badValue of ['yes', '"true"', "'true'", '"false"']) {
+    const content = withAllSections(
+      ['---', 'name: alpha', 'description: Designs alphas. Use when building one.', `disable-model-invocation: ${badValue}`, '---'].join('\n')
+    );
+    const { errors } = lintSkillContent('alpha', content, KNOWN);
+    assert.equal(errors.length, 1, `expected 1 error for ${badValue}`);
+    assert.match(errors[0], /must be an unquoted YAML boolean/);
+  }
+});
+
+test('an un-allowlisted skill cannot self-exempt via disable-model-invocation: true', () => {
+  const content = [
+    '---',
+    'name: alpha',
+    'description: Designs alpha things.',
+    'disable-model-invocation: true',
+    '---',
+    '',
+    'no sections here',
+    '',
+  ].join('\n');
+  const { errors, exempt } = lintSkillContent('alpha', content, KNOWN);
+  assert.equal(exempt, false);
+  assert.ok(errors.some(e => /not in the validator's USER_INVOKED_COMMAND_SKILLS allowlist/.test(e)));
+  assert.equal(errors.filter(e => /Missing required section/.test(e)).length, 5);
+});
+
+test('disable-model-invocation: false still enforces Use-when trigger and required sections', () => {
+  const content = [
+    '---',
+    'name: alpha',
+    'description: Designs alpha things.',
+    'disable-model-invocation: false',
+    '---',
+    '',
+    'no sections here',
+    '',
+  ].join('\n');
+  const { errors, exempt } = lintSkillContent('alpha', content, KNOWN);
+  assert.equal(exempt, false);
+  assert.ok(errors.some(e => /no 'when to use' trigger/.test(e)));
+  assert.equal(errors.filter(e => /Missing required section/.test(e)).length, 5);
+});
