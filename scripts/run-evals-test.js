@@ -1666,3 +1666,21 @@ test('loads quoted YAML skill identities using their decoded values', () => {
     assert.match(result.stdout, /PASSED/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('excludes disable-model-invocation: true command skills from routing and coverage evals', () => {
+  const root = makeSandbox();
+  try {
+    writeSkill(root, 'alpha', 'code unit tests');
+    writeJson(path.join(root, 'evals', 'cases', 'alpha.json'), completeCase('alpha', 'code unit tests'));
+    const cmdDir = path.join(root, 'skills', 'build');
+    fs.mkdirSync(cmdDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(cmdDir, 'SKILL.md'),
+      '---\nname: build\ndescription: code unit tests\ndisable-model-invocation: true\n---\n\nBody.\n',
+    );
+    const result = run(root);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /Running skill evals across 1 skills, 1 case files/);
+    assert.match(result.stdout, /PASSED/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

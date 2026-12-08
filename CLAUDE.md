@@ -10,7 +10,7 @@ This is the agent-skills project — a collection of production-grade engineerin
 skills/       → Core skills (SKILL.md per directory)
 agents/       → Reusable agent personas (code-reviewer, test-engineer, security-auditor, web-performance-auditor, accessibility-auditor)
 hooks/        → Session lifecycle hooks
-.claude/commands/ → Slash commands (/spec, /plan, /build, /test, /review, /code-simplify, /ship-check; plus the /webperf and /a11y specialist audits)
+skills/<cmd>/     → User-invoked command skills (`disable-model-invocation: true`: /spec, /planer, /build, /test, /review, /code-simplify, /ship-check, /constraints, /webperf, /a11y)
 references/   → Supplementary checklists (testing, performance, security, accessibility, observability)
 evals/        → Skill eval cases + framework (see evals/README.md)
 docs/         → Setup guides for different tools

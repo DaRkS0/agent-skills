@@ -198,6 +198,10 @@ function loadSkills() {
     const src = fs.readFileSync(file, 'utf8');
     const frontmatter = parseFrontmatter(src);
     if (!frontmatter) continue;
+    // User-invoked command skills (`disable-model-invocation: true`) are invoked
+    // explicitly via `/<name>` and never auto-routed by the model, so they are
+    // excluded from model-routing trigger and collision evals.
+    if (frontmatter['disable-model-invocation'] === 'true') continue;
     const { name, description } = frontmatter;
     if (name && description) skills.push({ name: name.trim(), description: description.trim(), dir });
   }

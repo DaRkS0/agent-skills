@@ -1,4 +1,5 @@
 ---
+name: a11y
 description: Run an accessibility audit via the accessibility-auditor persona
 disable-model-invocation: true
 ---
