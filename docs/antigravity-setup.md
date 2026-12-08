@@ -6,7 +6,7 @@ The `agent-skills` package can be installed as a native plugin in the Antigravit
 
 ### Option 1: Native Plugin Installation (Recommended)
 
-Antigravity CLI has a first-class [plugin system](https://www.agy.dev/docs/plugins/) that registers skills and agents. The repository also carries legacy command TOMLs, but affected `agy` releases do not expose their converted wrappers; see [Lifecycle Workflows and Command Compatibility](#lifecycle-workflows-and-command-compatibility).
+Antigravity CLI has a first-class [plugin system](https://www.agy.dev/docs/plugins/) that registers skills and agents. The repository also carries legacy command TOMLs, but affected `agy` releases do not expose their converted wrappers; `scripts/install-agy-commands.js` installs them as global skills instead. See [Lifecycle Workflows and Command Compatibility](#lifecycle-workflows-and-command-compatibility).
 
 **Install from the remote repository:**
 
@@ -47,7 +47,21 @@ agy plugin list
 
 Antigravity's [migration tooling](https://www.agy.dev/docs/cli/gcli-migration/) reports the 10 legacy definitions in `commands/*.toml` as "converted to skills." In affected `agy` 1.1.x releases, validation succeeds but the converted wrappers do not appear in the slash-command or skill catalog. A successful `agy plugin validate` therefore confirms the files are well formed, not that `/build` and the other short wrappers are available. This is tracked in [agent-skills #445](https://github.com/addyosmani/agent-skills/issues/445) and upstream in [antigravity-cli #788](https://github.com/google-antigravity/antigravity-cli/issues/788).
 
-Use the native plugin skills directly while that importer limitation applies:
+### Install the commands as global skills
+
+agy loads global skills from `~/.gemini/config/skills/<name>/SKILL.md` as slash commands, and its own migration guide moves the deprecated `.agents/workflows/` there. `scripts/install-agy-commands.js` renders each command in `.claude/commands/` as one of those skills, so the wrappers work with their full text, including `/build auto` and the `/ship-check` persona fan-out:
+
+```bash
+node ~/.gemini/config/plugins/agent-skills/scripts/install-agy-commands.js
+```
+
+This installs `/spec`, `/plan-tasks`, `/build`, `/test`, `/review`, `/code-simplify`, `/ship-check`, `/constraints`, `/a11y` and `/webperf`. `/plan` installs as `/plan-tasks` because agy's built-in `/plan` and `/planning` shadow a skill of either name. The skills are user-invoked only (`disable-model-invocation: true`), so intent routing still goes to the plugin's skills.
+
+Rerun the script after updating the plugin; it replaces only the folders it installed (each carries a `.agent-skills-command` marker) and skips any skill of the same name that you wrote. `--remove` deletes them, `--dir <path>` installs elsewhere, and `--check` renders every command without writing anything (CI runs it).
+
+### Or invoke the plugin skills directly
+
+Without the script, use the native plugin skills directly while that importer limitation applies:
 
 | Intended wrapper | Direct Antigravity invocation | Notes |
 |------------------|-------------------------------|-------|
@@ -81,7 +95,7 @@ To validate that your local plugin is correctly structured and contains all skil
 agy plugin validate /path/to/agent-skills
 ```
 
-Then start a fresh session and type `/agent-skills:` to inspect the namespaced skill catalog. If the validator reports that commands were converted but `/build` returns `No matches`, use the direct invocations above; reinstalling or adding a TOML `name` field does not resolve the known importer limitation.
+Then start a fresh session and type `/agent-skills:` to inspect the namespaced skill catalog. If the validator reports that commands were converted but `/build` returns `No matches`, install the commands with `scripts/install-agy-commands.js` or use the direct invocations above; reinstalling or adding a TOML `name` field does not resolve the known importer limitation.
 
 ---
 
